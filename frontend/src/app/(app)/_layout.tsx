@@ -6,6 +6,7 @@ import { useWindowDimensions, View } from 'react-native';
 import { layout } from '@/config/constants';
 import { useAuthStore } from '@/features/auth/store';
 import { esRutaDeModulo } from '@/features/modules/modulos';
+import { ANCHO_RIEL, COLUMNA_RIEL, RielModulos } from '@/features/modules/components/RielModulos';
 import { useMiPerfil } from '@/features/perfil/hooks/usePerfil';
 import { useContactos } from '@/features/riesgo/api';
 import { SaviaFab } from '@/features/savia/components/SaviaFab';
@@ -21,7 +22,10 @@ export default function AppLayout() {
   const { width } = useWindowDimensions();
   const pathname = usePathname();
   const mostrarAccesos = pathname === '/' || esRutaDeModulo(pathname);
-  const lateral = mostrarAccesos && width >= layout.sidebarBreakpoint;
+  // En escritorio el riel lista todos los módulos del perfil, en columna desplazable.
+  // Por debajo de ese ancho no cabe una columna, así que las mismas entradas pasan a
+  // una barra compacta arriba del contenido.
+  const lateral = width >= ANCHO_RIEL;
   const perfil = useMiPerfil();
   const signOut = useAuthStore((state) => state.signOut);
   // Los contactos de emergencia de la sede quedan en la copia del teléfono: la ruta de emergencia
@@ -44,10 +48,12 @@ export default function AppLayout() {
       <AppHeader />
       <View style={styles.content}>
         <View style={[styles.content, lateral && styles.conRiel]}>
-          {mostrarAccesos ? (
-            <View style={lateral ? styles.riel : undefined}>
-              <AccesosRapidos perfil={perfil.data} pathname={pathname} lateral={lateral} />
+          {lateral ? (
+            <View style={styles.riel}>
+              <RielModulos perfil={perfil.data} />
             </View>
+          ) : mostrarAccesos ? (
+            <AccesosRapidos perfil={perfil.data} pathname={pathname} lateral={false} />
           ) : null}
           <View style={styles.content}>
             <Stack
@@ -75,5 +81,5 @@ const useStyles = crearEstilos(({ palette }) => ({
   root: { flex: 1, backgroundColor: palette.sage },
   content: { flex: 1, minWidth: 0, minHeight: 0 },
   conRiel: { width: '100%', maxWidth: layout.maxAppWidth, alignSelf: 'center', flexDirection: 'row' },
-  riel: { width: 108, flexShrink: 0, minHeight: 0, paddingLeft: 16, paddingVertical: 14 },
+  riel: { width: COLUMNA_RIEL + 16, flexShrink: 0, minHeight: 0, paddingLeft: 16, paddingVertical: 14 },
 }));
