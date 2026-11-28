@@ -15,6 +15,7 @@ import {
 import { ParaHoy, tieneParaHoy } from '@/features/dashboard/components/ParaHoy';
 import type { ArbolResumen, Estadisticas } from '@/features/dashboard/types';
 import { DescargarInforme } from '@/features/exportar/components/DescargarInforme';
+import { ANCHO_RIEL } from '@/features/modules/components/RielModulos';
 import type { MiPerfil } from '@/features/perfil/schemas';
 import { DonutChart } from '@/shared/components/DonutChart';
 import { Icon, type IconName } from '@/shared/components/Icon';
@@ -23,8 +24,8 @@ import { IconChip } from '@/shared/components/UI';
 import { crearEstilos, useTema } from '@/theme';
 
 /** Desde este ancho el inicio se arma como tablero de una sola pantalla, sin desplazamiento. Es el
- *  mismo ancho desde el que la app muestra los accesos a módulos a la izquierda. */
-export const ANCHO_TABLERO = layout.sidebarBreakpoint;
+ *  mismo ancho desde el que la app muestra el riel de módulos a la izquierda. */
+export const ANCHO_TABLERO = ANCHO_RIEL;
 /** Ancho máximo del tablero; en monitores más anchos queda centrado. */
 export const ANCHO_MAXIMO_TABLERO = 1680;
 /** Por debajo de este alto los paneles ya no caben: la página se desplaza en vez de aplastarlos. */
