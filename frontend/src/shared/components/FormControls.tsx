@@ -38,13 +38,15 @@ export function Eyebrow({ children }: PropsWithChildren) {
   return <Text style={styles.eyebrow}>{children}</Text>;
 }
 
-export function Heading({ children, subtitle, enLinea = false }: {
+export function Heading({ children, subtitle, enLinea }: {
   children: ReactNode;
   subtitle?: string;
-  /** Título y bajada en el mismo renglón: gana alto en pantallas que deben caber enteras. */
+  /** Título y bajada en el mismo renglón. Sin indicar, lo decide la densidad. */
   enLinea?: boolean;
 }) {
   const styles = useStyles();
+  const denso = useDenso();
+  enLinea = enLinea ?? denso;
   return (
     <View style={enLinea ? styles.headingEnLinea : styles.heading}>
       <Text style={enLinea ? styles.tituloEnLinea : styles.title}>{children}</Text>

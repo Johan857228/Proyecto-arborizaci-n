@@ -11,10 +11,14 @@ import { useMiPerfil } from '@/features/perfil/hooks/usePerfil';
 import { useContactos } from '@/features/riesgo/api';
 import { SaviaFab } from '@/features/savia/components/SaviaFab';
 import { useIsWide } from '@/hooks/use-is-wide';
+import { Denso } from '@/shared/components/FormControls';
 import { AccesosRapidos } from '@/shared/components/AccesosRapidos';
 import { AppBackground } from '@/shared/components/AppBackground';
 import { AppHeader, BottomNav } from '@/shared/components/AppNavigation';
 import { crearEstilos } from '@/theme';
+
+/** Desde este ancho las pantallas usan la densidad compacta. */
+const ANCHO_DENSO = 1280;
 
 export default function AppLayout() {
   const styles = useStyles();
@@ -26,6 +30,10 @@ export default function AppLayout() {
   // Por debajo de ese ancho no cabe una columna, así que las mismas entradas pasan a
   // una barra compacta arriba del contenido.
   const lateral = width >= ANCHO_RIEL;
+  // De este ancho para arriba hay sitio de sobra a lo ancho y poco a lo alto: las
+  // pantallas se aprietan para caber sin desplazar. En teléfono y tableta no, que
+  // ahí el dedo necesita campos altos.
+  const denso = width >= ANCHO_DENSO;
   const perfil = useMiPerfil();
   const signOut = useAuthStore((state) => state.signOut);
   // Los contactos de emergencia de la sede quedan en la copia del teléfono: la ruta de emergencia
@@ -46,6 +54,7 @@ export default function AppLayout() {
     <View style={styles.root}>
       <AppBackground />
       <AppHeader />
+      <Denso activo={denso}>
       <View style={styles.content}>
         <View style={[styles.content, lateral && styles.conRiel]}>
           {lateral ? (
@@ -72,6 +81,7 @@ export default function AppLayout() {
         {/* Savia, la IA de la app: siempre a mano en la esquina inferior derecha. */}
         <SaviaFab />
       </View>
+      </Denso>
       {isWide ? null : <BottomNav />}
     </View>
   );

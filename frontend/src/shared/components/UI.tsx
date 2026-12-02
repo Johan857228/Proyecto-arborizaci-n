@@ -8,7 +8,7 @@ import { fadeLine } from '@/shared/styles/gradient';
 import { parsearNumero } from '@/shared/format';
 import { getApiErrorMessage } from '@/services/api/client';
 import { esErrorDeRed, useHayConexion } from '@/services/offline/conexion';
-import { PrimaryButton, Screen } from '@/shared/components/FormControls';
+import { PrimaryButton, Screen, useDenso } from '@/shared/components/FormControls';
 import { Icon, type IconName } from '@/shared/components/Icon';
 import { LeafWatermark } from '@/shared/components/LeafWatermark';
 import { StatusBadge } from '@/shared/components/StatusBadge';
@@ -41,10 +41,15 @@ export function Page({
   const styles = useStyles();
   const { palette } = useTema();
   const espacio = useEspaciado();
+  const denso = useDenso();
   return (
     <Screen>
       <ScrollView
-        contentContainerStyle={[styles.page, { maxWidth, paddingHorizontal: espacio.pagina, gap: espacio.separacion + 4 }]}
+        contentContainerStyle={[
+          styles.page,
+          denso && styles.pageDensa,
+          { maxWidth, paddingHorizontal: espacio.pagina, gap: denso ? 10 : espacio.separacion + 4 },
+        ]}
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.forest} colors={[palette.forest]} /> : undefined}
       >
@@ -74,17 +79,40 @@ export function AppHeader({
 }) {
   const styles = useStyles();
   const { palette } = useTema();
+  const denso = useDenso();
+
+  const atras = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Volver"
+      onPress={() => volver(backTo)}
+      style={({ pressed }) => [styles.back, denso && styles.backDenso, pressed && styles.pressed]}
+    >
+      <View style={[styles.backIcon, denso && styles.backIconDenso]}>
+        <Icon name="back" size={denso ? 14 : 16} color={palette.forest} />
+      </View>
+      {denso ? null : <Text style={styles.backText}>Volver</Text>}
+    </Pressable>
+  );
+
+  // En denso todo va en un renglón: volver, antetítulo, título, bajada y acciones.
+  // Antes el botón de volver ocupaba una franja entera él solo, con el ancho de
+  // la pantalla vacío a su derecha.
+  if (denso) {
+    return (
+      <View style={styles.headerDenso}>
+        {atras}
+        {eyebrow ? <Text style={styles.eyebrowDenso}>{eyebrow.toUpperCase()}</Text> : null}
+        <Text style={styles.tituloDenso} accessibilityRole="header">{title}</Text>
+        {subtitle ? <Text style={styles.subtituloDenso} numberOfLines={2}>{subtitle}</Text> : null}
+        {right ? <View style={styles.headerRightDenso}>{right}</View> : null}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.header}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Volver"
-        onPress={() => volver(backTo)}
-        style={({ pressed }) => [styles.back, pressed && styles.pressed]}
-      >
-        <View style={styles.backIcon}><Icon name="back" size={16} color={palette.forest} /></View>
-        <Text style={styles.backText}>Volver</Text>
-      </Pressable>
+      {atras}
       <View style={styles.headerRow}>
         <View style={styles.headerText}>
           {eyebrow ? (
@@ -176,8 +204,9 @@ export function Card({
 }: PropsWithChildren<{ title?: string; subtitle?: string; icon?: IconName; action?: ReactNode }>) {
   const styles = useStyles();
   const espacio = useEspaciado();
+  const denso = useDenso();
   return (
-    <View style={[styles.card, { padding: espacio.tarjeta }]}>
+    <View style={[styles.card, denso && styles.cardDensa, { padding: denso ? 12 : espacio.tarjeta }]}>
       {title ? <LeafWatermark /> : null}
       {title || action ? <CardHeader title={title} subtitle={subtitle} icon={icon} action={action} /> : null}
       {children}
@@ -187,7 +216,8 @@ export function Card({
 
 export function StatGrid({ children }: PropsWithChildren) {
   const styles = useStyles();
-  return <View style={styles.statGrid}>{children}</View>;
+  const denso = useDenso();
+  return <View style={[styles.statGrid, denso && styles.statGridDenso]}>{children}</View>;
 }
 
 export function StatTile({
@@ -205,7 +235,22 @@ export function StatTile({
 }) {
   const styles = useStyles();
   const tonos = useTonos();
+  const denso = useDenso();
   const tonoMarca = tono ?? 'sano';
+
+  // En denso el contador cabe en un renglón: número grande, etiqueta al lado y
+  // la pista detrás. Apilado gastaba 92 px de alto para decir «Atrasados: 5».
+  if (denso) {
+    return (
+      <View style={styles.statDenso}>
+        {icon ? <IconChip icon={icon} tono={tonoMarca} size={22} /> : <View style={[styles.statDot, { backgroundColor: tonos[tonoMarca].texto }]} />}
+        <Text style={[styles.statValueDenso, tono ? { color: tonos[tono].texto } : null]} numberOfLines={1}>{value}</Text>
+        <Text style={styles.statLabelDenso} numberOfLines={1}>{label}</Text>
+        {hint ? <Text style={styles.statHintDenso} numberOfLines={1}>{hint}</Text> : null}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.stat}>
       <View style={styles.statTop}>
@@ -460,8 +505,16 @@ export function NavCard({
 
 const useStyles = crearEstilos(({ palette, card }) => ({
   page: { width: '100%', alignSelf: 'center', padding: 20, paddingTop: 20, paddingBottom: ESPACIO_FINAL, gap: 16 },
+  pageDensa: { paddingTop: 10, paddingBottom: 24 },
   pressed: { opacity: 0.75 },
   header: { gap: 10, marginBottom: 4 },
+  headerDenso: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 10, rowGap: 2, marginBottom: 2 },
+  backDenso: { alignSelf: 'center', paddingVertical: 0, paddingRight: 0 },
+  backIconDenso: { width: 24, height: 24, borderRadius: 12 },
+  eyebrowDenso: { color: palette.forest, fontSize: 10.5, fontFamily: fonts.bold, letterSpacing: 1.2 },
+  tituloDenso: { color: palette.ink, fontSize: 20, fontFamily: fonts.extraBold, letterSpacing: -0.4 },
+  subtituloDenso: { flex: 1, minWidth: 200, color: palette.muted, fontSize: 12.5, lineHeight: 17 },
+  headerRightDenso: { flexShrink: 0, marginLeft: 'auto' },
   back: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4, paddingRight: 12 },
   backIcon: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 1, borderColor: palette.hairline, backgroundColor: palette.paper },
   backText: { color: palette.forest, fontSize: 14, fontFamily: fonts.bold },
@@ -477,6 +530,7 @@ const useStyles = crearEstilos(({ palette, card }) => ({
   badgeText: { fontSize: 12, fontFamily: fonts.bold },
   iconChip: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.hairline },
   card: { overflow: 'hidden', padding: 20, gap: 14, ...card },
+  cardDensa: { gap: 9 },
   cardHeaderWrap: { gap: 12 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cardHeading: { flex: 1, gap: 2 },
@@ -484,6 +538,11 @@ const useStyles = crearEstilos(({ palette, card }) => ({
   cardSubtitle: { color: palette.muted, fontSize: 12, lineHeight: 17 },
   cardDivider: { height: 1, ...fadeLine(palette.hairline) },
   statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  statGridDenso: { gap: 8 },
+  statDenso: { flexGrow: 1, flexShrink: 1, flexBasis: 150, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 7, paddingHorizontal: 11, ...card, borderRadius: 12 },
+  statValueDenso: { color: palette.ink, fontSize: 18, fontFamily: fonts.extraBold, letterSpacing: -0.4 },
+  statLabelDenso: { color: palette.muted, fontSize: 12, fontFamily: fonts.semiBold },
+  statHintDenso: { flex: 1, textAlign: 'right', color: palette.muted, fontSize: 11 },
   stat: { flexGrow: 1, flexBasis: 140, minHeight: 92, justifyContent: 'space-between', gap: 8, padding: 14, ...card, borderRadius: 18 },
   statTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   statDot: { width: 8, height: 8, borderRadius: 4 },
