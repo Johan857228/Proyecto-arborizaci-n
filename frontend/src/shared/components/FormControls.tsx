@@ -1,4 +1,4 @@
-import { useState, type PropsWithChildren, type ReactNode } from 'react';
+import { createContext, useContext, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
 import Animated from 'react-native-reanimated';
@@ -12,6 +12,22 @@ import { fadeLine, gradient } from '@/shared/styles/gradient';
 import { findOption } from '@/shared/utils/forms';
 import { crearEstilos, useTema, type Paleta } from '@/theme';
 
+/**
+ * Densidad del formulario. En «denso» los campos pierden el aire que sobra
+ * —cada uno traía 14 px de margen inferior ADEMÁS del espacio de la tarjeta,
+ * así que todo iba doble-espaciado— y bajan de alto y de letra.
+ *
+ * Va por contexto y no por prop para no tener que marcar campo por campo:
+ * se envuelve una pantalla y todo lo de adentro se adapta.
+ */
+const ContextoDenso = createContext(false);
+
+export function Denso({ activo = true, children }: PropsWithChildren<{ activo?: boolean }>) {
+  return <ContextoDenso.Provider value={activo}>{children}</ContextoDenso.Provider>;
+}
+
+export const useDenso = () => useContext(ContextoDenso);
+
 export function Screen({ children }: PropsWithChildren) {
   const styles = useStyles();
   return <View style={styles.screen}>{children}</View>;
@@ -22,12 +38,57 @@ export function Eyebrow({ children }: PropsWithChildren) {
   return <Text style={styles.eyebrow}>{children}</Text>;
 }
 
-export function Heading({ children, subtitle }: { children: ReactNode; subtitle?: string }) {
+export function Heading({ children, subtitle, enLinea = false }: {
+  children: ReactNode;
+  subtitle?: string;
+  /** Título y bajada en el mismo renglón: gana alto en pantallas que deben caber enteras. */
+  enLinea?: boolean;
+}) {
   const styles = useStyles();
   return (
-    <View style={styles.heading}>
-      <Text style={styles.title}>{children}</Text>
-      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+    <View style={enLinea ? styles.headingEnLinea : styles.heading}>
+      <Text style={enLinea ? styles.tituloEnLinea : styles.title}>{children}</Text>
+      {subtitle ? (
+        <Text
+          style={enLinea ? styles.subtituloEnLinea : styles.subtitle}
+          numberOfLines={enLinea ? 2 : undefined}
+        >
+          {subtitle}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Bloque que se abre y se cierra. Para lo opcional y largo —observaciones,
+ * agentes bióticos, tamizaje de riesgo—: cerrado ocupa un renglón y deja ver
+ * el formulario entero sin bajar; abierto, lo de siempre.
+ */
+export function Plegable({
+  titulo,
+  resumen,
+  abierto: abiertoInicial = false,
+  children,
+}: PropsWithChildren<{ titulo: string; resumen?: string; abierto?: boolean }>) {
+  const styles = useStyles();
+  const { palette } = useTema();
+  const [abierto, setAbierto] = useState(abiertoInicial);
+  return (
+    <View style={styles.plegable}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: abierto }}
+        onPress={() => setAbierto((previo) => !previo)}
+        style={({ pressed }) => [styles.plegableCabecera, pressed && styles.pressed]}
+      >
+        <View style={styles.plegableTextos}>
+          <Text style={styles.plegableTitulo}>{titulo}</Text>
+          {resumen ? <Text style={styles.plegableResumen} numberOfLines={1}>{resumen}</Text> : null}
+        </View>
+        <Icon name={abierto ? 'chevronUp' : 'chevronDown'} size={18} color={palette.muted} />
+      </Pressable>
+      {abierto ? <View style={styles.plegableCuerpo}>{children}</View> : null}
     </View>
   );
 }
@@ -40,10 +101,11 @@ export function Field({
 }: { label: string; error?: string; hint?: string } & React.ComponentProps<typeof TextInput>) {
   const styles = useStyles();
   const { palette } = useTema();
+  const denso = useDenso();
   const [focused, setFocused] = useState(false);
   return (
-    <View style={styles.fieldWrap}>
-      <Text style={styles.label}>{label}</Text>
+    <View style={[styles.fieldWrap, denso && styles.fieldWrapDenso]}>
+      <Text style={[styles.label, denso && styles.labelDenso]}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
         {...props}
@@ -59,7 +121,9 @@ export function Field({
         selectionColor={palette.forest}
         style={[
           styles.input,
+          denso && styles.inputDenso,
           props.multiline && styles.multiline,
+          props.multiline && denso && styles.multilineDenso,
           focused && styles.focused,
           error && styles.invalid,
         ]}
@@ -87,6 +151,7 @@ export function SelectField<T extends string | number>({
   onChange,
   placeholder = 'Seleccionar',
   error,
+  accion,
 }: {
   label: string;
   value: T | undefined;
@@ -94,15 +159,27 @@ export function SelectField<T extends string | number>({
   onChange: (value: T) => void;
   placeholder?: string;
   error?: string;
+  /** Enlace o botón pequeño al lado de la etiqueta; no gasta un renglón propio. */
+  accion?: ReactNode;
 }) {
   const styles = useStyles();
   const { palette } = useTema();
+  const denso = useDenso();
   return (
-    <View style={styles.fieldWrap}>
-      <Text style={styles.label}>{label}</Text>
+    <View style={[styles.fieldWrap, denso && styles.fieldWrapDenso]}>
+      {accion ? (
+        <View style={styles.filaEtiqueta}>
+          <Text style={[styles.label, denso && styles.labelDenso]}>{label}</Text>
+          {accion}
+        </View>
+      ) : (
+        <Text style={[styles.label, denso && styles.labelDenso]}>{label}</Text>
+      )}
       <View style={[styles.pickerWrap, error && styles.invalid]}>
         <Picker
-          style={Platform.OS === 'web' ? styles.webPicker : styles.nativePicker}
+          style={Platform.OS === 'web'
+            ? [styles.webPicker, denso && styles.webPickerDenso]
+            : styles.nativePicker}
           dropdownIconColor={palette.muted}
           selectedValue={value ?? ''}
           onValueChange={(next) => {
@@ -191,25 +268,41 @@ export function Section({
   description,
   icon,
   step,
+  compacto = false,
   children,
-}: PropsWithChildren<{ title: string; description?: string; icon?: IconName; step?: number }>) {
+}: PropsWithChildren<{
+  title: string;
+  description?: string;
+  icon?: IconName;
+  step?: number;
+  /** Encabezado en un renglón y menos aire: para pantallas que deben caber enteras. */
+  compacto?: boolean;
+}>) {
   const styles = useStyles();
   const { palette } = useTema();
   const espacio = useEspaciado();
   return (
-    <FadeIn index={step ?? 0} style={[styles.section, { padding: espacio.tarjeta }]}>
+    <FadeIn
+      index={step ?? 0}
+      style={[styles.section, compacto && styles.sectionCompacta, { padding: compacto ? 12 : espacio.tarjeta }]}
+    >
       <LeafWatermark />
-      <View style={styles.sectionTop}>
+      <View style={compacto ? styles.sectionTopCompacto : styles.sectionTop}>
         <View style={styles.sectionHeader}>
           {icon ? (
-            <View style={styles.sectionIcon}>
-              <Icon name={icon} size={20} color={palette.forest} />
+            <View style={[styles.sectionIcon, compacto && styles.sectionIconCompacto]}>
+              <Icon name={icon} size={compacto ? 15 : 20} color={palette.forest} />
             </View>
           ) : null}
-          <View style={styles.sectionHeading}>
-            {step ? <Text style={styles.sectionStep}>Paso {step}</Text> : null}
-            <Text style={styles.sectionTitle}>{title}</Text>
-            {description ? <Text style={styles.sectionDescription}>{description}</Text> : null}
+          <View style={[styles.sectionHeading, compacto && styles.sectionHeadingCompacto]}>
+            {step ? (
+              <Text style={[styles.sectionStep, compacto && styles.sectionStepCompacto]}>
+                {compacto ? `Paso ${step} ·` : `Paso ${step}`}
+              </Text>
+            ) : null}
+            <Text style={[styles.sectionTitle, compacto && styles.sectionTitleCompacto]}>{title}</Text>
+            {/* En compacto la descripción se omite: el título y los campos ya la explican. */}
+            {description && !compacto ? <Text style={styles.sectionDescription}>{description}</Text> : null}
           </View>
         </View>
         <View style={styles.sectionDivider} />
@@ -306,9 +399,32 @@ const useStyles = crearEstilos(({ palette, gradients, card, oscuro }) => ({
   screen: { flex: 1, backgroundColor: 'transparent' },
   eyebrow: { color: palette.forest, fontSize: 12, fontFamily: fonts.bold, textTransform: 'uppercase', letterSpacing: 1.2 },
   heading: { gap: 6 },
+  // Título y bajada en un renglón: el título no se encoge, la bajada ocupa el resto.
+  headingEnLinea: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 14, rowGap: 2 },
+  tituloEnLinea: { flexShrink: 0, color: palette.ink, fontSize: 21, fontFamily: fonts.extraBold, letterSpacing: -0.3 },
+  subtituloEnLinea: { flex: 1, minWidth: 220, color: palette.muted, fontSize: 12.5, lineHeight: 17 },
+  plegable: { borderWidth: 1, borderColor: palette.hairline, borderRadius: 12, overflow: 'hidden', backgroundColor: palette.paper },
+  plegableCabecera: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 12 },
+  plegableTextos: { flex: 1, minWidth: 0 },
+  plegableTitulo: { color: palette.ink, fontSize: 13.5, fontFamily: fonts.semiBold },
+  plegableResumen: { marginTop: 1, color: palette.muted, fontSize: 11.5 },
+  plegableCuerpo: { paddingHorizontal: 12, paddingBottom: 12, gap: 10 },
+  sectionCompacta: { gap: 10 },
+  sectionTopCompacto: { gap: 8 },
+  sectionIconCompacto: { width: 28, height: 28, borderRadius: 9 },
+  sectionHeadingCompacto: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  sectionStepCompacto: { fontSize: 10, letterSpacing: 0.6 },
+  sectionTitleCompacto: { fontSize: 14.5 },
   title: { color: palette.ink, fontSize: 28, fontFamily: fonts.extraBold, lineHeight: 34, letterSpacing: -0.4 },
   subtitle: { color: palette.muted, fontSize: 15, lineHeight: 22 },
   fieldWrap: { gap: 7, marginBottom: 14 },
+  // Sin margen inferior: el espacio lo pone el contenedor, no cada campo.
+  fieldWrapDenso: { gap: 2, marginBottom: 0 },
+  filaEtiqueta: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
+  labelDenso: { fontSize: 11.5 },
+  inputDenso: { minHeight: 32, paddingHorizontal: 10, borderRadius: 9, fontSize: 13.5 },
+  multilineDenso: { minHeight: 48, paddingTop: 6 },
+  webPickerDenso: { height: 32, paddingHorizontal: 9, fontSize: 13.5 },
   label: { color: palette.ink, fontSize: 13, fontFamily: fonts.semiBold },
   input: { minHeight: 50, paddingHorizontal: 14, borderWidth: 1, borderColor: palette.line, borderRadius: 14, color: palette.ink, backgroundColor: palette.paper, fontSize: 16 },
   multiline: { minHeight: 84, paddingTop: 12, textAlignVertical: 'top' },
