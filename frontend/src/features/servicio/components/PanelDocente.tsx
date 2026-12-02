@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { fonts } from '@/config/constants';
 import { InstitucionSelector, useInstitucionElegida } from '@/features/perfil/components/InstitucionSelector';
@@ -22,7 +22,7 @@ import { codigoLegible, horasTexto, type Actividad, type Certificado, type Param
 import { getApiErrorMessage } from '@/services/api/client';
 import { Field, InlineMessage, PrimaryButton } from '@/shared/components/FormControls';
 import { Icon } from '@/shared/components/Icon';
-import { AppHeader, Badge, Card, EmptyState, ErrorState, LoadingState, NumberField, Page, StatGrid, StatTile, Tabs } from '@/shared/components/UI';
+import { AppHeader, Badge, Card, EmptyState, ErrorState, LoadingState, NumberField, Page, Tabs } from '@/shared/components/UI';
 import { formatFecha } from '@/shared/format';
 import { crearEstilos, useTema } from '@/theme';
 
@@ -49,10 +49,12 @@ export function ConTexto({ titulo, etiqueta, confirmar, cargando, onEnviar }: {
   );
 }
 
-function Estudiantes({ institucionId }: { institucionId?: string }) {
+function Estudiantes({ institucionId, pestanas }: { institucionId?: string; pestanas: ReactNode }) {
   const styles = useStyles();
   const { palette } = useTema();
   const lista = useEstudiantesServicio(institucionId);
+  const [busqueda, setBusqueda] = useState('');
+  const [filtro, setFiltro] = useState<string>();
   if (lista.isLoading) return <LoadingState />;
   if (lista.error) return <ErrorState error={lista.error} onRetry={() => void lista.refetch()} />;
   const filas = lista.data ?? [];
@@ -60,31 +62,86 @@ function Estudiantes({ institucionId }: { institucionId?: string }) {
     return <EmptyState title="Sin estudiantes de 10.° y 11.°" text="Asigna el grado a los cursos (o nómbralos como 10-A, 11-B) y agrega a los estudiantes en Cursos." />;
   }
   const cuenta = (estado: string) => filas.filter((f) => f.estado === estado).length;
+
+  // Los contadores hacen de filtro: tocar «Atrasados» deja solo esos, y tocarlo
+  // otra vez los vuelve a mostrar todos. Evita una fila de botones aparte.
+  const buscado = busqueda.trim().toLowerCase();
+  const visibles = filas.filter((f) => {
+    if (filtro && f.estado !== filtro) return false;
+    if (!buscado) return true;
+    return `${f.nombre} ${f.curso_nombre ?? ''}`.toLowerCase().includes(buscado);
+  });
+
+  const contador = (estado: string, etiqueta: string, color: string) => (
+    <Pressable
+      key={estado}
+      accessibilityRole="button"
+      accessibilityState={{ selected: filtro === estado }}
+      onPress={() => setFiltro(filtro === estado ? undefined : estado)}
+      style={({ pressed }) => [styles.contador, filtro === estado && styles.contadorActivo, pressed && styles.presionado]}
+    >
+      <View style={[styles.contadorPunto, { backgroundColor: color }]} />
+      <Text style={[styles.contadorNumero, { color }]}>{cuenta(estado)}</Text>
+      <Text style={styles.contadorEtiqueta} numberOfLines={1}>{etiqueta}</Text>
+    </Pressable>
+  );
+
   return (
     <>
-      <StatGrid>
-        <StatTile label="Atrasados" value={cuenta('atrasado')} tono="critico" icon="warning" />
-        <StatTile label="Al día" value={cuenta('al_dia')} tono="info" icon="calendar" />
-        <StatTile label="Completaron" value={cuenta('completo')} tono="sano" icon="checkCircle" />
-      </StatGrid>
-      <View style={styles.lista}>
-        {filas.map((e) => (
+      <View style={styles.barraSuperior}>
+        {pestanas}
+        <View style={styles.contadores}>
+          {contador('atrasado', 'Atrasados', palette.red)}
+          {contador('al_dia', 'Al día', palette.forest)}
+          {contador('completo', 'Completaron', palette.leaf)}
+        </View>
+        <View style={styles.buscador}>
+          <Icon name="search" size={16} color={palette.muted} />
+          <TextInput
+            style={styles.buscadorTexto}
+            placeholder="Buscar estudiante o curso"
+            placeholderTextColor={palette.placeholder}
+            value={busqueda}
+            onChangeText={setBusqueda}
+            accessibilityLabel="Buscar estudiante"
+          />
+          {busqueda.length > 0 ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Borrar búsqueda" onPress={() => setBusqueda('')}>
+              <Icon name="close" size={15} color={palette.muted} />
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+
+      {visibles.length === 0 ? (
+        <EmptyState title="Nadie coincide" text="Prueba con otro nombre o quita el filtro de estado." />
+      ) : null}
+
+      <View style={styles.tabla}>
+        {visibles.map((e) => (
           <Pressable
             key={e.estudiante_id}
             accessibilityRole="link"
+            accessibilityLabel={`${e.nombre}, ${horasTexto(e.horas_aprobadas)} de ${horasTexto(e.meta)} horas`}
             onPress={() => router.push(`/(app)/service?estudiante=${e.estudiante_id}` as Href)}
-            style={({ pressed }) => [styles.fila, pressed && styles.presionado]}
+            style={({ pressed }) => [styles.renglon, pressed && styles.presionado]}
           >
-            <View style={styles.filaArriba}>
-              <View style={styles.filaTexto}>
-                <Text style={styles.titulo} numberOfLines={1}>{e.nombre}</Text>
-                <Text style={styles.meta}>{e.curso_nombre ?? 'Sin curso'} · {horasTexto(e.horas_aprobadas)} de {horasTexto(e.meta)} h{e.horas_pendientes ? ` · ${horasTexto(e.horas_pendientes)} h por revisar` : ''}</Text>
-              </View>
-              {e.estado ? <Badge label={ESTADO_SERVICIO[e.estado].etiqueta} tono={ESTADO_SERVICIO[e.estado].tono} /> : null}
-              <Icon name="chevronRight" size={18} color={palette.muted} />
+            <Text style={styles.celdaNombre} numberOfLines={1}>{e.nombre}</Text>
+            <Text style={styles.celdaCurso} numberOfLines={1}>{e.curso_nombre ?? 'Sin curso'}</Text>
+            <Text style={styles.celdaHoras} numberOfLines={1}>
+              {horasTexto(e.horas_aprobadas)}/{horasTexto(e.meta)} h
+            </Text>
+            <View style={styles.celdaBarra}>
+              <BarraHoras aprobadas={e.horas_aprobadas} meta={e.meta} estado={e.estado} />
             </View>
-            <BarraHoras aprobadas={e.horas_aprobadas} meta={e.meta} estado={e.estado} />
-            {e.certificado && !e.certificado.anulado_en ? <Text style={styles.meta}>Certificado {codigoLegible(e.certificado.codigo)}</Text> : null}
+            <Text style={styles.celdaPendiente} numberOfLines={1}>
+              {e.horas_pendientes ? `${horasTexto(e.horas_pendientes)} h por revisar` : ''}
+            </Text>
+            <Text style={styles.celdaCertificado} numberOfLines={1}>
+              {e.certificado && !e.certificado.anulado_en ? codigoLegible(e.certificado.codigo) : ''}
+            </Text>
+            {e.estado ? <Badge label={ESTADO_SERVICIO[e.estado].etiqueta} tono={ESTADO_SERVICIO[e.estado].tono} /> : null}
+            <Icon name="chevronRight" size={16} color={palette.muted} />
           </Pressable>
         ))}
       </View>
@@ -211,6 +268,19 @@ export function PanelDocente() {
   const admin = esAdmin(perfil.data);
   const porRevisar = pendientes.data?.length ?? 0;
 
+  const pestanas = (
+    <Tabs<Vista>
+      value={vista}
+      onChange={setVista}
+      options={[
+        { label: 'Estudiantes', value: 'estudiantes' },
+        { label: porRevisar ? `Por revisar (${porRevisar})` : 'Por revisar', value: 'revisar' },
+        { label: 'Certificados', value: 'certificados' },
+        { label: 'Ajustes', value: 'ajustes' },
+      ]}
+    />
+  );
+
   return (
     <Page>
       <AppHeader
@@ -219,26 +289,19 @@ export function PanelDocente() {
         subtitle="Horas de 10.° y 11.° verificadas: inspecciones confirmadas y actividades con foto que aprueban los docentes. Mínimo 80 horas (Resolución 4210 de 1996)."
       />
       {admin ? <InstitucionSelector value={institucion.institucionId} onChange={institucion.setInstitucionId} permitirTodas={false} /> : null}
-      <Tabs<Vista>
-        value={vista}
-        onChange={setVista}
-        options={[
-          { label: 'Estudiantes', value: 'estudiantes' },
-          { label: porRevisar ? `Por revisar (${porRevisar})` : 'Por revisar', value: 'revisar' },
-          { label: 'Certificados', value: 'certificados' },
-          { label: 'Ajustes', value: 'ajustes' },
-        ]}
-      />
       {!institucion.institucionId ? (
-        <EmptyState title="Elige una institución" />
+        <>
+          {pestanas}
+          <EmptyState title="Elige una institución" />
+        </>
       ) : vista === 'estudiantes' ? (
-        <Estudiantes institucionId={institucion.institucionId} />
+        <Estudiantes institucionId={institucion.institucionId} pestanas={pestanas} />
       ) : vista === 'revisar' ? (
-        <PorRevisar institucionId={institucion.institucionId} />
+        <>{pestanas}<PorRevisar institucionId={institucion.institucionId} /></>
       ) : vista === 'certificados' ? (
-        <Certificados institucionId={institucion.institucionId} />
+        <>{pestanas}<Certificados institucionId={institucion.institucionId} /></>
       ) : (
-        <Ajustes institucionId={institucion.institucionId} />
+        <>{pestanas}<Ajustes institucionId={institucion.institucionId} /></>
       )}
     </Page>
   );
@@ -246,6 +309,27 @@ export function PanelDocente() {
 
 const useStyles = crearEstilos(({ palette, card }) => ({
   lista: { gap: 12 },
+  // Arriba, en un renglón: los tres contadores (que filtran al tocarlos) y el buscador.
+  barraSuperior: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  contadores: { flexDirection: 'row', gap: 6 },
+  // Pastillas de alto fijo que se ajustan a su texto: antes eran tarjetas que
+  // se estiraban a lo ancho y a lo alto para decir «Atrasados: 5».
+  contador: { height: 30, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, borderRadius: 15, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
+  contadorActivo: { borderColor: palette.forest, borderWidth: 1.5, backgroundColor: palette.forestSoft },
+  contadorPunto: { width: 7, height: 7, borderRadius: 4 },
+  contadorNumero: { fontSize: 14, fontFamily: fonts.extraBold },
+  contadorEtiqueta: { color: palette.muted, fontSize: 12 },
+  buscador: { flexGrow: 1, flexBasis: 180, height: 30, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 11, borderWidth: 1, borderColor: palette.line, borderRadius: 10, backgroundColor: palette.paper },
+  buscadorTexto: { flex: 1, minWidth: 0, color: palette.ink, fontSize: 13.5, outlineWidth: 0 },
+  // Tabla: un renglón por estudiante, con las columnas una al lado de otra.
+  tabla: { ...card, overflow: 'hidden', borderRadius: 12, padding: 0 },
+  renglon: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: palette.hairline },
+  celdaNombre: { flexGrow: 3, flexBasis: 150, minWidth: 0, color: palette.ink, fontSize: 13.5, fontFamily: fonts.semiBold },
+  celdaCurso: { flexGrow: 1, flexBasis: 70, minWidth: 0, color: palette.muted, fontSize: 12 },
+  celdaHoras: { flexBasis: 78, textAlign: 'right', color: palette.ink, fontSize: 12.5, fontFamily: fonts.semiBold },
+  celdaBarra: { flexGrow: 2, flexBasis: 90, minWidth: 0 },
+  celdaPendiente: { flexGrow: 1, flexBasis: 100, minWidth: 0, color: palette.muted, fontSize: 11.5 },
+  celdaCertificado: { flexBasis: 90, minWidth: 0, color: palette.muted, fontSize: 11.5 },
   fila: { gap: 10, padding: 14, ...card },
   presionado: { opacity: 0.85 },
   filaArriba: { flexDirection: 'row', alignItems: 'center', gap: 10 },

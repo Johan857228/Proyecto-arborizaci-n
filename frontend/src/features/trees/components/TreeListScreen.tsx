@@ -20,7 +20,7 @@ import { useIsWide } from '@/hooks/use-is-wide';
 import { getApiErrorMessage } from '@/services/api/client';
 import { formatFecha, formatNumero } from '@/shared/format';
 import type { ArbolResumen, EstadoArbol } from '@/shared/types/entities';
-import { InlineMessage, PrimaryButton, Screen, SelectField } from '@/shared/components/FormControls';
+import { InlineMessage, PrimaryButton, Screen, SelectField, useDenso } from '@/shared/components/FormControls';
 import { Grid } from '@/shared/components/Grid';
 import { Icon, type IconName } from '@/shared/components/Icon';
 import { FadeIn } from '@/shared/components/Motion';
@@ -172,6 +172,7 @@ export default function TreeListScreen() {
     ? anchoLista
     : Math.min(anchoVentana, layout.maxAppWidth) - RESERVA_LATERAL;
   const columnas = columnasPara(anchoUtil);
+  const denso = useDenso();
   const espacio = useEspaciado();
   const catalogs = useCatalogs();
   const perfil = useMiPerfil();
@@ -307,8 +308,9 @@ export default function TreeListScreen() {
           </View>
         </FadeIn>
 
-        <FadeIn index={1} style={styles.toolbar}>
-          <View style={styles.searchRow}>
+        <FadeIn index={1} style={[styles.toolbar, denso && styles.toolbarDensa]}>
+          <View style={denso ? styles.lineaFiltros : undefined}>
+          <View style={[styles.searchRow, denso && styles.searchRowDensa]}>
             <View style={[styles.search, searchFocused && styles.searchFocused]}>
               <Icon name="search" size={20} color={palette.muted} />
               <TextInput
@@ -343,7 +345,7 @@ export default function TreeListScreen() {
             </Pressable>
           </View>
 
-          <View style={styles.filters}>
+          <View style={[styles.filters, denso && styles.filtrosDensos]}>
             {admin ? (
               <View style={styles.filter}>
                 <SelectField
@@ -382,6 +384,7 @@ export default function TreeListScreen() {
                 />
               </View>
             ) : null}
+          </View>
           </View>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stateFilters}>
@@ -512,8 +515,13 @@ const useStyles = crearEstilos(({ palette, card }) => ({
   title: { color: palette.ink, fontSize: 28, fontFamily: fonts.extraBold, letterSpacing: -0.6 },
   subtitle: { color: palette.muted, fontSize: 15, lineHeight: 22 },
   toolbar: { gap: 12, padding: 14, ...card },
+  toolbarDensa: { gap: 8, padding: 10 },
+  // Buscador y selectores comparten renglón; si no caben, bajan solos.
+  lineaFiltros: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 10 },
+  searchRowDensa: { flexGrow: 1, flexBasis: 240, marginBottom: 1 },
+  filtrosDensos: { flexGrow: 3, flexBasis: 420 },
   searchRow: { flexDirection: 'row', gap: 10 },
-  search: { flex: 1, minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: palette.line, borderRadius: 12, backgroundColor: palette.tile },
+  search: { flex: 1, minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: palette.line, borderRadius: 12, backgroundColor: palette.tile },
   searchFocused: { borderColor: palette.forest, backgroundColor: palette.paper, boxShadow: '0 0 0 3px rgba(27, 107, 74, 0.15)' },
   searchInput: { flex: 1, minHeight: 48, color: palette.ink, fontSize: 15, outlineWidth: 0 },
   iconButton: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
