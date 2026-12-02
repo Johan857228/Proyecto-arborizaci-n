@@ -29,6 +29,8 @@ const icons = {
   forward: { ios: 'arrow.right', material: 'arrow_forward' },
   chevronRight: { ios: 'chevron.right', material: 'chevron_right' },
   chevronLeft: { ios: 'chevron.left', material: 'chevron_left' },
+  chevronDown: { ios: 'chevron.down', material: 'expand_more' },
+  chevronUp: { ios: 'chevron.up', material: 'expand_less' },
   gallery: { ios: 'photo.on.rectangle.angled', material: 'photo_library' },
   openExternal: { ios: 'arrow.up.right.square', material: 'open_in_new' },
   close: { ios: 'xmark', material: 'close' },
